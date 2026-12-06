@@ -19,10 +19,6 @@ The handler also receives decoded absolute paths and, by default, redirects thos
 
 ## Install
 
-**Current publication status:** GitHub installation is available. Initial npm publication is
-pending interactive npm two-factor authentication; use the GitHub entry below until the npm
-package is available. The `@latest` example is the intended npm configuration after publication.
-
 Add the package to `plugins` in the **client Desktop's global** `opencode.json(c)`, preserving other entries. No local clone or build is needed:
 
 ```jsonc
