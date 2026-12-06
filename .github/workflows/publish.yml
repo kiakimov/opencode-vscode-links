@@ -1,0 +1,81 @@
+name: Publish
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  id-token: write
+
+concurrency:
+  group: npm-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.event_name == 'workflow_dispatch' || !github.event.release.prerelease
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.release.tag_name || github.ref }}
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          registry-url: https://registry.npmjs.org/
+          package-manager-cache: false
+      - name: Verify the release tag and lockfile
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name || github.ref_name }}
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict'
+          import { readFileSync } from 'node:fs'
+          const pkg = JSON.parse(readFileSync('package.json', 'utf8'))
+          const lock = JSON.parse(readFileSync('package-lock.json', 'utf8'))
+          assert.match(pkg.version, /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/)
+          assert.equal(process.env.GITHUB_REF, `refs/tags/v${pkg.version}`)
+          assert.equal(process.env.RELEASE_TAG, `v${pkg.version}`)
+          assert.equal(lock.version, pkg.version)
+          assert.equal(lock.packages[''].version, pkg.version)
+          JS
+      - run: npm ci --ignore-scripts
+      - run: npm run typecheck -- --noUnusedLocals --noUnusedParameters
+      - run: npm test
+      - name: Verify the committed bundle
+        run: git diff --exit-code -- dist/gui-experimental.cjs
+      - run: npm pack --ignore-scripts
+      - name: Check whether this version is already published
+        id: registry
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict'
+          import { appendFileSync, readFileSync } from 'node:fs'
+          const pkg = JSON.parse(readFileSync('package.json', 'utf8'))
+          const response = await fetch(`https://registry.npmjs.org/${pkg.name}/${pkg.version}`)
+          if (response.status === 404) {
+            appendFileSync(process.env.GITHUB_OUTPUT, 'published=false\n')
+          } else {
+            assert.equal(response.status, 200, 'Registry lookup failed')
+            appendFileSync(process.env.GITHUB_OUTPUT, 'published=true\n')
+          }
+          JS
+      - name: Verify published contents and use the exact npm archive
+        if: steps.registry.outputs.published == 'true'
+        run: |
+          mkdir -p published/local published/remote
+          npm pack "opencode-vscode-links@$(node -p "require('./package.json').version")" --ignore-scripts --pack-destination published
+          tar -xzf ./opencode-vscode-links-*.tgz -C published/local
+          tar -xzf ./published/opencode-vscode-links-*.tgz -C published/remote
+          diff -r --no-dereference published/local published/remote
+          cp ./published/opencode-vscode-links-*.tgz .
+      - name: Publish the packed artifact with trusted publishing
+        if: steps.registry.outputs.published != 'true'
+        run: npm publish ./opencode-vscode-links-*.tgz --access public --tag latest
+      - name: Attach the distribution to the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name || github.ref_name }}
+        run: gh release upload "$RELEASE_TAG" ./opencode-vscode-links-*.tgz --clobber

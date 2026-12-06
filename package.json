@@ -1,0 +1,43 @@
+{
+  "name": "opencode-vscode-links",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Open absolute Markdown file links in client-local Visual Studio Code from OpenCode Desktop.",
+  "license": "MIT",
+  "author": "Konstantin Yakimov",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kiakimov/opencode-vscode-links.git"
+  },
+  "homepage": "https://github.com/kiakimov/opencode-vscode-links#readme",
+  "bugs": {
+    "url": "https://github.com/kiakimov/opencode-vscode-links/issues"
+  },
+  "keywords": ["vscode", "desktop", "gui", "links"],
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "exports": {
+    "./gui-experimental": "./dist/gui-experimental.cjs"
+  },
+  "files": ["dist/gui-experimental.cjs", "README.md", "LICENSE"],
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "bundle": "vite build",
+    "dev": "vite build --watch",
+    "typecheck": "tsc --noEmit",
+    "pretest": "npm run bundle",
+    "test": "node --test tests/*.test.ts"
+  },
+  "devDependencies": {
+    "@opencode/plugin": "2.4.5",
+    "@types/node": "^24.0.0",
+    "effect": "4.1.0",
+    "electron": "44.9.1",
+    "solid-js": "1.9.17",
+    "typescript": "~5.9.3",
+    "vite": "7.3.7",
+    "vite-plugin-solid": "2.11.10"
+  }
+}
